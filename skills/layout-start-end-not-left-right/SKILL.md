@@ -21,22 +21,25 @@ description: >-
 ## Примеры
 
 ```typescript
-stack({
-  padding: { start: 12, end: 12, top: 16, bottom: 16 },
-  safeArea: [
-    SafeAreaSide.Top,
-    SafeAreaSide.Bottom,
-    SafeAreaSide.Start,
-    SafeAreaSide.End,
-  ],
-}, [text("Контент")]);
+stack(
+  {
+    padding: { start: 12, end: 12, top: 16, bottom: 16 },
+    safeArea: [
+      SafeAreaSide.Top,
+      SafeAreaSide.Bottom,
+      SafeAreaSide.Start,
+      SafeAreaSide.End,
+    ],
+  },
+  [text("Контент")],
+);
 ```
 
 ```typescript
-{
+overlay({
   anchors: [OverlayAnchor.Bottom, OverlayAnchor.End],
   component: fab,
-}
+});
 ```
 
 Выравнивание в row/column — `align`, `justify` с start/end там, где это предусмотрено DSL (см. docs layout).

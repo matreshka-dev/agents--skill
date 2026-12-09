@@ -64,6 +64,7 @@ npx skills add . --agent cursor
 | `create-instance-before-serialize`    | `createInstance()`, `componentId`, `instance` в событиях        |
 | `register-color-tokens`               | Color tokens в `ClientSettings`                                 |
 | `focus-within-style-field-wrappers`   | `focusWithinStyle` на обёртках полей (input, select, surface)   |
+| `ui-kit-extends-root-config`          | Конфиг `ui.*` расширяет конфиг корня; `round` скрывает `radius` |
 
 ### События, формы, навигация
 

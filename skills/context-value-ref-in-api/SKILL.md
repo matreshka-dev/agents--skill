@@ -32,7 +32,7 @@ description: >-
 
 ```typescript
 import { ContextValueRef } from "@matreshka/bff/core";
-import { numberInput } from "@matreshka/bff/components/inputs/number-input";
+import { numberInput } from "@matreshka/bff/components";
 
 type AmountRef = ContextValueRef<number | undefined>;
 

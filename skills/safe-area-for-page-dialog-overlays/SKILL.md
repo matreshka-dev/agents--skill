@@ -65,11 +65,7 @@ class UsersPage extends Page {
       column([
         surface(
           {
-            safeArea: [
-              SafeAreaSide.Top,
-              SafeAreaSide.Start,
-              SafeAreaSide.End,
-            ],
+            safeArea: [SafeAreaSide.Top, SafeAreaSide.Start, SafeAreaSide.End],
           },
           [pageHeader],
         ),
@@ -96,7 +92,7 @@ class UsersPage extends Page {
 
   protected overlays(): Overlay[] {
     return [
-      {
+      overlay({
         anchors: [OverlayAnchor.Bottom, OverlayAnchor.End],
         component: column(
           {
@@ -104,7 +100,7 @@ class UsersPage extends Page {
           },
           [createUserButton],
         ),
-      },
+      }),
     ];
   }
 }
@@ -121,11 +117,7 @@ new Dialog({
     column([
       surface(
         {
-          safeArea: [
-            SafeAreaSide.Top,
-            SafeAreaSide.Start,
-            SafeAreaSide.End,
-          ],
+          safeArea: [SafeAreaSide.Top, SafeAreaSide.Start, SafeAreaSide.End],
         },
         [dialogHeader],
       ),
@@ -137,18 +129,14 @@ new Dialog({
       ),
       row(
         {
-          safeArea: [
-            SafeAreaSide.Bottom,
-            SafeAreaSide.Start,
-            SafeAreaSide.End,
-          ],
+          safeArea: [SafeAreaSide.Bottom, SafeAreaSide.Start, SafeAreaSide.End],
         },
         [dialogActions],
       ),
     ]),
   ],
   overlays: [
-    {
+    overlay({
       anchors: [OverlayAnchor.Top, OverlayAnchor.End],
       component: column(
         {
@@ -156,7 +144,7 @@ new Dialog({
         },
         [closeButton],
       ),
-    },
+    }),
   ],
 });
 ```

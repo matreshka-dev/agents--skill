@@ -11,12 +11,14 @@ description: >-
 
 ## Правило
 
-| Способ | Когда |
-| --- | --- |
-| **`protected overlays()`** у `Page` | FAB, нижняя панель, snackbar **на уровне страницы** — декларативно в классе Page |
-| **`currentClientPlatform().setOverlays([…])`** | Глобальные overlays клиента; часто в **`boot()`** |
+| Способ                                         | Когда                                                                            |
+| ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| **`protected overlays()`** у `Page`            | FAB, нижняя панель, snackbar **на уровне страницы** — декларативно в классе Page |
+| **`currentClientPlatform().setOverlays([…])`** | Глобальные overlays клиента; часто в **`boot()`**                                |
 
 Якоря — **`OverlayAnchor.Start` / `End`** (скилл **`layout-start-end-not-left-right`**).
+
+Overlays — только **`overlay({…})`** (класс, не Component; plain object запрещён).
 
 ## Шаблон Page
 
@@ -24,10 +26,10 @@ description: >-
 class ListPage extends Page {
   protected overlays() {
     return [
-      {
+      overlay({
         anchors: [OverlayAnchor.Bottom, OverlayAnchor.Center],
         component: button([text("Создать")]),
-      },
+      }),
     ];
   }
 
@@ -42,10 +44,10 @@ class ListPage extends Page {
 ```typescript
 override async boot() {
   currentClientPlatform().setOverlays([
-    {
+    overlay({
       anchors: [OverlayAnchor.Bottom, OverlayAnchor.Center],
       component: button([text("Создать")]),
-    },
+    }),
   ]);
 
   return super.boot();

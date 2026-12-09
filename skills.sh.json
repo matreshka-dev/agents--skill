@@ -35,7 +35,8 @@
         "when-oneof-vs-when-any",
         "create-instance-before-serialize",
         "register-color-tokens",
-        "focus-within-style-field-wrappers"
+        "focus-within-style-field-wrappers",
+        "ui-kit-extends-root-config"
       ]
     },
     {
