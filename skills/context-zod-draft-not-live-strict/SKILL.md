@@ -1,26 +1,21 @@
 ---
 name: context-zod-draft-not-live-strict
 description: >-
-  Avoids overly strict Zod schemas on Matreshka BFF Context fields bound to
-  live text inputs; uses draft fields or submit-time validation. Use when
-  adding Context schema, forms, or filters with client context-values updates.
+  Как не ломать живой ввод строгой Zod-схемой Context: draft-поля и проверка
+  формата на submit. Применять при описании schema для форм и фильтров, где
+  клиент шлёт context-values на каждый символ.
 ---
 
-# Zod и «живой» ввод в `Context` (Matreshka BFF)
+# Zod и «живой» ввод в Context
 
-## Правило
+`schema` у `Context` отклоняет невалидные `context-values` от клиента. Поле, привязанное к `textInput`, обновляется на каждый символ, поэтому `z.string().email()` или жёсткий regex на нём не пропустит промежуточное `test@`. Для BFF такое значение просто не применится, и ввод «откатится».
 
-`Context` с **`schema`** отклоняет невалидные **`context-values`** с клиента. Для полей, которые меняются **на каждый символ** (`textInput`, фильтры):
+Формат проверяй на submit, а в схеме оставляй то, что допустимо на любом шаге ввода. Два рабочих варианта.
 
-- не вешать сразу `z.string().email()` / жёсткие regex на bound ref;
-- промежуточный ввод (`test@`) не пройдёт → поле «откатывается» с точки зрения BFF.
-
-## Подходы
-
-**1. Мягкое поле + валидация на submit**
+**Draft и проверенное значение в разных ключах.** Клиент пишет в `emailDraft`, handler проверяет и кладёт результат в `email`:
 
 ```typescript
-import { createContext } from '@matreshka/bff/core';
+import { createContext } from "@matreshka/bff/core";
 
 context = createContext({
   schema: z.strictObject({
@@ -30,27 +25,12 @@ context = createContext({
   data: async () => ({ emailDraft: "", email: undefined }),
 });
 
-// onSubmit: прочитать draft, set({ email: validated }) или показать ошибку
+// onSubmit: прочитать emailDraft, при успехе set({ email: validated }),
+// иначе показать ошибку
 ```
 
-**2. Схема, допускающая промежуточные состояния**
+**Мягкая схема без draft.** Оставь `email: z.string()` и проверяй формат только в server handler. Проще, если отдельное «проверенное» значение не нужно.
 
-```typescript
-email: z.string(), // валидация формата только в server handler submit
-```
+Строгая схема подходит там, где клиент ключ не редактирует посимвольно: поля, которые приходят только с BFF после проверки, или submit, где клиент отправляет уже собранные значения.
 
-**3. Разделение draft / validated**
-
-Черновик в `*Draft`, итог после проверки — в отдельном ключе для бизнес-логики.
-
-## Когда строгая schema уместна
-
-- Поля, которые клиент **не** редактирует напрямую.
-- Значения, приходящие только с BFF после проверки.
-- Submit одним пакетом с уже собранными полями.
-
-## Чеклист
-
-- [ ] `textInput(ref)` + strict zod на том же ключе — пересмотреть
-- [ ] Ошибки «не принимает ввод» → ослабить schema или draft
-- [ ] Submit проверяет бизнес-правила явно
+Связанный скилл: `context-validate-untrusted-sources` — что вообще должно быть в `schema`.

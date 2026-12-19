@@ -1,95 +1,54 @@
 ---
 name: strict-context-ref
 description: >-
-  Types Matreshka BFF ContextRef with context and path on pages—avoid ContextRef
-  any any, explicit page context types, forEach generator refs. Use when
-  defining Page/Dialog context, context.ref paths, or nested ref in lists. For
-  shared function parameters by value type only, use context-value-ref-in-api.
+  Строгая типизация ContextRef<C, P> на страницах и диалогах Matreshka BFF: без
+  ContextRef<any, any>, с явным типом контекста и типизированными ref в forEach.
+  Применять при описании контекста Page/Dialog, путей context.ref и вложенных ref
+  в списках. Для общих хелперов по типу значения см. context-value-ref-in-api.
 ---
 
-# Строгая типизация `ContextRef` (Matreshka BFF)
+# Строгий ContextRef на странице
 
-## Зачем
+`ContextRef<any, any>` рвёт связь ref с контекстом: TypeScript не знает, что вернёт `get()`, не ловит опечатки в `ref("…")`, а в `forEach` теряется тип элемента. Поэтому в публичных сигнатурах `any` не используй.
 
-`ContextRef<any, any>` отключает связь ref с полями контекста. TypeScript **не знает**, что лежит в `get()` и какие строки допустимы в `ref('…')` — опечатки в путях не ловятся, в `forEach` пропадает тип элемента.
-
-**Не используй `ContextRef<any, any>`** в публичных сигнатурах без веской причины.
-
-> **Shared-хелперы и методы**, где важен только тип значения, а не контекст/путь — см. скилл **[context-value-ref-in-api](../context-value-ref-in-api/SKILL.md)** (`ContextValueRef`, `ContextArrayRef`).
-
-## Базовый случай: ref со страницы
-
-`Context<T>` даёт строгий ref:
+На странице строгий ref получается сам, достаточно явно описать тип контекста:
 
 ```typescript
-this.context.ref('history'); // ContextRef<MyContext, 'history'>
-this.context.ref('message'); // ContextRef<MyContext, 'message'>
+type ChatRoomContext = { history: ChatMessage[]; message: string };
+
+this.context.ref("history"); // ContextRef<ChatRoomContext, "history">
+this.context.ref("message"); // ContextRef<ChatRoomContext, "message">
 ```
 
-Передавай такой ref **без приведения к `any`**. Тип контекста страницы (`MyContext`) описывает поля явно.
+Передавай такой ref дальше как есть, без приведения к `any`. Если тип поля нужно назвать, пиши alias: `ContextRef<ChatRoomContext, "message">`. Тип значения по уже имеющемуся ref даёт `ContextRefValueType<typeof ref>`.
 
-## Когда нужен именно `ContextRef<C, P>`
+`ContextRef<C, P>` в сигнатуре оправдан, когда хелпер привязан к конкретному полю конкретной страницы или нужен вложенный `ref("a.b")` от реального `C`. Если функции важен только тип значения — это [context-value-ref-in-api](../context-value-ref-in-api/SKILL.md), а если нужно принять произвольный `C` и `P` — [preserve-context-generics](../preserve-context-generics/SKILL.md).
 
-- Описание поля на **конкретной** странице или alias `ContextRef<ChatRoomContext, 'message'>`
-- Generic с constraint: `<C extends JsonObject>(ref: ContextRef<C, 'message'>)` — если имя поля фиксировано во всех `C`
-- В **`forEach` generator** тип item ref выводится из ref списка; не подменяй `{ ref: any }`
+## Списки и forEach
 
-## Массивы и `forEach`
-
-На **call site** ref списка остаётся строгим: `this.context.ref('messages')`.
-
-В **сигнатуре shared-хелпера** — `ContextArrayRef<ItemType>` (скилл **context-value-ref-in-api**).
-
-В конфиге `forEach`:
-
-- **`CompatibleForEachRef<R>`** — ref действительно указывает на массив
+На call site ref списка остаётся строгим: `this.context.ref("messages")`. Конфиг `forEach` принимает ref через `CompatibleForEachRef<R>`, то есть только ref на массив, а тип item-ref в generator выводится из ref списка — не подменяй его на `{ ref: any }`:
 
 ```typescript
-new ForEach({
-  ref: this.context.ref('messages'),
+forEach({
+  ref: this.context.ref("messages"),
   track: (message) => message.id,
   generator: ({ ref: itemRef }) => {
-    itemRef.ref('text'); // пути проверяются по типу элемента
+    itemRef.ref("text"); // путь проверяется по типу элемента
   },
 });
 ```
 
-## Полезные типы BFF
-
-| Тип | Назначение |
-|-----|------------|
-| `ContextRef<C, P>` | Ref на поле `P` контекста `C` (страница, dialog) |
-| `ContextRefValue<R>` | Тип **значения** по ref `R` |
-| `ContextValueRef<V>` | Ref с известным `V` без фиксации `C`/`P` — **сигнатуры API** |
-| `ContextArrayRef<T>` | Ref на `T[] \| undefined` |
-| `CompatibleForEachRef<R>` | Call site: ref на массив для `forEach` |
-| `CompatibleContextValueRef<V, R>` | Call site: ref `R` совместим со значением `V` |
-
-## Чеклист агента
-
-- [ ] Нет `ContextRef<any, any>` в новых параметрах без причины
-- [ ] Shared-функция по **типу значения** — `ContextValueRef` / `ContextArrayRef`, не этот скилл вместо того
-- [ ] Тип контекста страницы/диалога явный (`type XContext = { … }`)
-- [ ] В `forEach` generator не типизировать ref как `any`
-- [ ] Списки на call site — `context.ref('…')`; при необходимости `CompatibleForEachRef`
-
-## Когда `any` ещё допустим
-
-- Временный прототип с последующим сужением
-- Внутренности фреймворка BFF, не публичные API приложения
-
-## Антипаттерн
+Плохо — типы выброшены, `displayName` TypeScript не проверит:
 
 ```typescript
-function userMultiSelect(usersRef: ContextRef<any, any>, …) {
+function userMultiSelect(usersRef: ContextRef<any, any>) {
   forEach({
+    ref: usersRef,
     generator: ({ ref: userRef }: { ref: any }) => {
-      userRef.ref('displayName'); // TS не проверяет путь
+      userRef.ref("displayName");
     },
   });
 }
 ```
 
-## Ориентир
-
-На странице — **alias** `ContextRef<MyContext, 'field'>` или вывод из `context.ref('…')`. В общем API по **типу значения** — **prefer-context-value-ref**, паттерны `get`/`set` и компоненты — **context-value-ref-in-api**.
+`any` допустим во временном прототипе (с последующим сужением) и внутри самого фреймворка, но не в публичном API приложения.

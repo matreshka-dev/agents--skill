@@ -1,42 +1,24 @@
 ---
 name: context-local-sync-false
 description: >-
-  Uses Matreshka BFF context.local / ref.local with { sync: false } when the
-  server does not need the client value. Client-only UI state (hover, form
-  loading locks) updates the client mirror only—no context-values spam—and
-  stays out of Context Zod schema; the server may still push new values to the
-  client via set. Use when adding or reviewing local context writes, ephemeral
-  UI flags, or duplicate-submit loading flags.
+  Когда у context.local / ref.local ставить { sync: false }: клиентское
+  состояние (hover, loading-lock формы), которое серверу не нужно. Применять
+  при добавлении или ревью local-записей в Context.
 ---
 
-# `{ sync: false }` для local-записи Context (Matreshka BFF)
+# `{ sync: false }` у local-записи Context
 
-## Правило
+По умолчанию `context.local.*` / `ref.local.*` обновляют зеркало на клиенте и тут же шлют то же изменение на BFF сообщением `context-values`. Для hover или флага `loading` это лишний трафик, а ключ приходится заводить в Zod `schema`, хотя сервер значение не читает.
 
-`context.local.*` / `ref.local.*` по умолчанию сразу обновляют зеркало на клиенте
-и шлют то же изменение на BFF сообщением `context-values`. Путь тогда обязан
-быть в `schema` контекста.
+Если серверу текущее клиентское значение не нужно, передай `{ sync: false }`:
 
-Передавай `{ sync: false }`, когда **серверу неважно текущее клиентское
-значение**:
+- клиент пишет только своё зеркало, `context-values` не уходит;
+- ключ в `schema` не добавляется (TypeScript потребует `{ sync: false }` для пути вне схемы);
+- сервер по-прежнему может писать этот ключ через `ref.set` / `context.set`, и клиент получит новое значение.
 
-- ephemeral UI (hover, подсветка пункта меню, локальный highlight);
-- клиентский lock формы (`loading`), который блокирует повторный submit, пока
-  сервер не сбросит флаг в handler.
+Если значение читает серверный handler или его надо валидировать (фильтры, черновики, счётчики) — оставь sync по умолчанию и добавь путь в `schema`.
 
-С `{ sync: false }`:
-
-- клиент пишет **только** зеркало и **не** отправляет `context-values`;
-- ключ **не** добавляй в Zod `schema` — patch на BFF не уходит;
-- TypeScript требует `{ sync: false }` для пути вне схемы;
-- сервер **по-прежнему** может писать тот же ключ (`ref.set` / `context.set`)
-  и доставлять новое значение клиенту.
-
-Если BFF должен знать или валидировать значение с клиента (фильтры, черновики,
-счётчики, которые читает серверный handler) — **не** ставь `sync: false`: путь
-в `schema`, sync по умолчанию.
-
-## Hover / UI-состояние
+## Hover
 
 ```typescript
 stack(
@@ -53,8 +35,7 @@ stack(
 );
 ```
 
-Серверу hover не нужен: без `{ sync: false }` каждый `mouseenter`/`mouseleave`
-спамил бы `context-values`. Ключ `hoveredMenuItem` в `schema` не описывают.
+Без `{ sync: false }` каждый `mouseenter` / `mouseleave` отправлял бы `context-values`. Ключ `hoveredMenuItem` в `schema` не описывают.
 
 ## Loading при submit
 
@@ -76,35 +57,17 @@ const submitForm = [
 ];
 ```
 
-`loading` нужен клиенту, чтобы сразу заблокировать повторную отправку. Сервер
-не читает клиентский `true` из `context-values`; он сам сбрасывает флаг через
-`loadingRef.set(false)`. В `schema` ключ `loading` не включают.
+Клиенту `loading` нужен, чтобы сразу заблокировать повторную отправку. Серверу клиентское `true` не нужно: он сам сбрасывает флаг через `loadingRef.set(false)`. Полный рецепт формы — в `prevent-duplicate-form-submit`.
 
-Полный паттерн формы — **`prevent-duplicate-form-submit`**.
-
-## Антипаттерны
+## Типичные ошибки
 
 ```typescript
-// ❌ Hover с sync по умолчанию — лишний трафик на BFF
+// hover с sync по умолчанию — лишний трафик на BFF
 onMouseEnter: this.context.local.set({ hovered: true });
 
-// ❌ Client-only loading в schema — ключ открыт для входящего context-values
+// client-only loading в schema: ключ открыт для входящего context-values
 schema: z.object({ loading: z.boolean(), login: z.string() });
 loadingRef.local.set(true); // без sync: false
 ```
 
-## Чеклист
-
-- [ ] Серверу не нужно текущее значение с клиента → `{ sync: false }`
-- [ ] Ключ с `{ sync: false }` **не** в `schema`
-- [ ] При необходимости сброса/обновления с BFF — `ref.set` / `context.set` (server push ок)
-- [ ] Значение нужно handler'у или должно валидироваться на BFF → sync по умолчанию + ключ в `schema`
-- [ ] Hover / spam-prone UI → `{ sync: false }`
-- [ ] Loading lock формы → `{ sync: false }` + сброс на сервере; см. **`prevent-duplicate-form-submit`**
-
-## Связанные скиллы
-
-- **`instant-ui-set-context-value`** — API `context.local` / `ref.local`
-- **`context-validate-untrusted-sources`** — что класть в `schema`
-- **`prevent-duplicate-form-submit`** — loading + conditional `ServerAction`
-- **`writable-context-ref-for-inputs-and-local-actions`** — типы ref: sync-on vs `{ sync: false }`
+Связанные скиллы: `instant-ui-set-context-value` (API `.local`), `context-validate-untrusted-sources` (что класть в `schema`), `prevent-duplicate-form-submit`, `writable-context-ref-for-inputs-and-local-actions` (типы ref для sync и `{ sync: false }`).

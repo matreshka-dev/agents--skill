@@ -1,64 +1,43 @@
 ---
 name: register-color-tokens
 description: >-
-  Registers Matreshka BFF color tokens in ClientSettings after creating or using
-  them in UI. Use when adding or editing color token definitions, wiring
-  colors: { [ColorRole.*]: ... } in matreshka config, or when the client throws
+  Регистрация ColorToken в clientSettings.colors.registry Matreshka BFF после
+  создания или использования токена. Применять при добавлении и правке токенов,
+  при подключении colors: { [ColorRole.*]: ... } и при ошибке клиента
   "Color token ... not found".
 ---
 
-# Регистрация color token (Matreshka BFF)
+# Регистрация color token
 
-## Главное правило
+Недостаточно создать файл токена. Любой `ColorToken`, переданный в `colors` компонента или в `clientSettings.colors.default`, должен лежать в `clientSettings.colors.registry`. Клиент получает палитру при handshake именно оттуда, и без записи в реестре упадёт с `Color token <id> not found`. Id токена — хеш его содержимого (`colorTokenId`, SHA-1 от JSON), и по этому id клиент резолвит палитру.
 
-**Создать файл токена недостаточно.** Любой `ColorToken`, который передаётся в `colors` компонента BFF или в `clientSettings.colors.default`, должен быть **зарегистрирован** в `clientSettings.colors.registry`. Иначе клиент не получит палитру при handshake и упадёт с `Color token <id> not found`.
+Как это связано в конфиге приложения:
 
-## Роли файлов (в конфиге Matreshka приложения)
+- определение — модуль с экспортом `*ColorToken` (обычно каталог вроде `color-tokens/`);
+- регистрация — массив `clientSettings.colors.registry`;
+- тема приложения — `clientSettings.colors.default`, роли на `html` (platform overlays, fallback); токены оттуда тоже должны быть в `registry`;
+- использование — `colors: { [ColorRole.*]: ... }` на страницах и в общих компонентах.
 
-| Шаг                | Что искать в проекте                                                               |
-| ------------------ | ---------------------------------------------------------------------------------- |
-| Определение токена | Модуль(и) с экспортом `*ColorToken` (обычно каталог вроде `color-tokens/`)         |
-| Регистрация        | **`clientSettings.colors.registry`** — массив токенов                              |
-| Тема приложения    | **`clientSettings.colors.default`** — роли на `html` (platform overlays, fallback) |
-| Использование в UI | `colors: { [ColorRole.*]: ... }` на страницах и в общих компонентах конфига        |
+На клиенте классы для `properties.colors` вешаются на `ServerComponentWrapper`, а `default` — на `document.documentElement`. Общие переходы вроде `colorRoleTransition` палитрой не являются, в `registry` их не добавляют.
 
-На клиенте классы для `properties.colors` вешаются на `ServerComponentWrapper`; `default` — на `document.documentElement`.
+## Состояния
 
-Общие переходы для ролей (shared `transition`, например `colorRoleTransition`) — это **не** отдельная палитра, в `registry` их не добавляют.
+В каждой теме (`default` или `light`/`dark`) обязательно только `default`; `hover`, `active` и `focus` опциональны:
 
-## Состояния палитры
+- `hover` — `:hover` (`.interactive`, обёртки полей);
+- `active` — `:active`;
+- `focus` — `:focus-visible` и `:focus-within`, в том числе для `focusWithinStyle`.
 
-В каждой теме (`default` или `light`/`dark`): **`default`** обязателен; **`hover`**, **`active`**, **`focus`** — опциональны.
+Незаданные состояния клиент заменяет значением `default` (через `--{role}-color_hover`, `--{role}-color_focus` и т. д.). Поэтому у интерактивных токенов (кнопки, поля) задавай `focus` явно, иначе фокус по Tab или в input визуально не отличится от обычного состояния.
 
-| Поле     | На клиенте                                                     |
-| -------- | -------------------------------------------------------------- |
-| `hover`  | `:hover` (`.interactive`, обёртки полей)                       |
-| `active` | `:active` (нажатие)                                            |
-| `focus`  | `:focus-visible` и `:focus-within` (в т.ч. `focusWithinStyle`) |
+## Новый токен
 
-Если `hover` или `focus` не заданы, клиент подставляет **`default`** в `--{role}-color_hover` / `--{role}-color_focus` (как для `active`).
+1. Создай токен: экспорт `*ColorToken: ColorToken`, при необходимости `transition: colorRoleTransition`.
+2. Импортируй его в модуль с `clientSettings` и добавь в `colors.registry`.
+3. Используй в компонентах и (если нужно) в `colors.default` ту же константу.
+4. Перезагрузи клиент, чтобы прошёл новый handshake; dev-сервер backend подхватывает изменения сам.
 
-Для **интерактивных** токенов (кнопки, поля с hover) задавайте **`focus` явно**, иначе Tab и фокус в input визуально совпадут с `default`.
-
-## Порядок при новом токене
-
-1. Создать токен (экспорт `*ColorToken: ColorToken`, при необходимости `transition: colorRoleTransition`).
-2. **Импортировать** токен в модуль, где объявлен `clientSettings`.
-3. **Добавить** объект токена в `clientSettings.colors.registry`.
-4. Использовать тот же **экземпляр** константы в компонентах и при необходимости в `colors.default`.
-5. После правок — перезагрузка клиента / новый handshake (dev-сервер backend подхватывает сам).
-
-## Чеклист агента
-
-При добавлении или изменении цветов в конфиге Matreshka:
-
-- [ ] Каждый новый `*ColorToken` есть в `clientSettings.colors.registry`
-- [ ] Токены из `colors.default` ⊆ `registry`
-- [ ] Импорт в модуль `clientSettings` соответствует имени константы
-- [ ] Нет «висячих» токенов: если токен объявлен, но не в `registry` — либо зарегистрировать, либо не использовать в UI
-- [ ] У интерактивных токенов при необходимости заданы `hover` / `active` / **`focus`**
-
-## Пример
+Токен, объявленный, но не попавший в `registry`, либо регистрируй, либо не используй в UI.
 
 ```typescript
 // определение токена
@@ -85,10 +64,4 @@ colors: {
 colors: { [ColorRole.Background]: bgAccentPrimaryTintColorToken },
 ```
 
-## Как устроен id
-
-Клиент идентифицирует палитру по хешу содержимого (`colorTokenId` / SHA-1 от JSON токена). Регистрация в `clientSettings.colors.registry` как раз отдаёт эти определения клиенту; без записи в массиве id в UI не резолвится.
-
-## См. также
-
-Наследование ролей по дереву компонентов и когда **не** повторять те же токены на каждом потомке — skill **`inherit-color-roles-in-tree`**.
+Как не повторять одни и те же токены на каждом потомке — `inherit-color-roles-in-tree`.

@@ -1,33 +1,29 @@
 ---
 name: when-oneof-vs-when-any
 description: >-
-  Picks when.oneOf for OR over one Context field versus when.any and when.all
-  for compound Matreshka BFF conditions. Use when writing component or action
-  conditions with AND/OR logic.
+  Выбор между when.oneOf, when.any и when.all для составных conditions в Matreshka BFF
+  (OR по одному полю против OR по разным проверкам). Применяй при написании conditions
+  компонентов и действий с логикой И/ИЛИ.
 ---
 
-# `when.oneOf` vs `when.any` / `when.all` (Matreshka BFF)
+# `when.oneOf`, `when.any` и `when.all`
 
-## Правило
+Плоский список `conditions: [A, B, C]` — это A И B И C. Для «ИЛИ» есть два инструмента:
 
-- Плоский список `conditions: [A, B, C]` — **A AND B AND C**.
-- **OR по одному полю** и списку литералов → **`when.oneOf(ref, [a, b, …])`**.
-- **OR между разными проверками** (разные ref, массивы, `device`) → **`when.any([…])`**.
-- Явная группа AND внутри OR → **`when.all([…])`** внутри `when.any`.
-
-## Примеры
+- `when.oneOf(ref, [a, b, …])` — одно поле и список допустимых значений;
+- `when.any([…])` — разные проверки (разные ref, массивы, `device`); группу «И» внутри оборачивай в `when.all([…])`.
 
 ```typescript
-// Одно поле, несколько значений
+// одно поле, несколько значений
 when.oneOf(this.context.ref("status"), ["active", "pending"]);
 
-// Разные поля / права
+// разные поля / права
 when.any([
   when.equals(this.context.ref("role"), "admin"),
   when.equals(permissions.ref("canModerate"), true),
 ]);
 
-// (csv AND rows) OR (pdf AND template)
+// (csv И rows) ИЛИ (pdf И template)
 when.any([
   when.all([
     when.equals(filters.ref("format"), "csv"),
@@ -39,23 +35,19 @@ when.any([
   ]),
 ]);
 
-// (desktop OR tablet) AND userId
+// (desktop ИЛИ tablet) И userId
 conditions: [
   when.any([device.desktop(), device.tablet()]),
   when.defined(session.ref("userId")),
 ],
 ```
 
-## Антипаттерн
+Не пытайся выразить «ИЛИ» по одному ref несколькими `when.equals` подряд: список условий — это «И», и такое условие никогда не выполнится.
 
 ```typescript
-// ❌ Цепочка equals для одного ref вместо oneOf
+// плохо: это И, а не ИЛИ
 when.equals(ref, "a"),
-when.equals(ref, "b"), // это AND, не OR
+when.equals(ref, "b"),
 ```
 
-## Чеклист
-
-- [ ] OR одного поля → `oneOf`
-- [ ] OR разных предикатов → `any` / `all`
-- [ ] У action `conditions` — та же логика (см. docs events-and-actions)
+У `conditions` действий логика та же (см. docs events-and-actions).

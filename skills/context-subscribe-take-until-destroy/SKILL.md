@@ -1,16 +1,14 @@
 ---
 name: context-subscribe-take-until-destroy
 description: >-
-  Subscribes to Matreshka BFF Context watch() on entry components with
-  takeUntil(destroy$) to avoid leaks after Page or Dialog unmount. Use when
-  adding context subscriptions, side effects, or logging on context changes.
+  Подписка на `context.watch()` в Page, Dialog или Popover с `takeUntil(this.destroy$)`,
+  чтобы она не переживала entry. Применять при добавлении подписок на Context,
+  побочных эффектов и логирования изменений.
 ---
 
-# Подписка на `context.watch()` и `destroy$` (Matreshka BFF)
+# `context.watch()` на entry — с `takeUntil(this.destroy$)`
 
-## Правило
-
-На **`Page`**, **`Dialog`**, **`Popover`** (entry) подписки на `this.context.watch()` должны завершаться вместе с entry:
+Подписка на `this.context.watch()` в `Page`, `Dialog` или `Popover` должна заканчиваться вместе с entry. Иначе после закрытия UI она продолжает реагировать на изменения: лишняя работа, утечки, обработка уже закрытого экрана.
 
 ```typescript
 import { takeUntil } from "rxjs";
@@ -27,23 +25,15 @@ override async boot() {
 }
 ```
 
-`watch()` ждёт `init()`, если хранилище ещё не создано. Без отписки — лишние реакции, утечки, обработка уже закрытого UI.
-
-## Альтернатива
-
-Предпочитать **`ref` + `conditions` / `rules`** и server handlers вместо длинных подписок, если задача только в UI.
-
-## Антипаттерн
+`watch()` сам дожидается `init()`, если хранилище ещё не создано.
 
 ```typescript
-// ❌ Подписка без takeUntil на entry
+// плохо: подписка живёт дольше entry
 this.context.watch().subscribe(() => {
   this.doSomething();
 });
 ```
 
-## Чеклист
+Если задача чисто визуальная, подписка не нужна: хватит `ref` с `conditions`/`rules` и серверных обработчиков.
 
-- [ ] Подписка только на entry с `destroy$`
-- [ ] `takeUntil(this.destroy$)` или явная отписка в `onLeave`/destroy hook
-- [ ] **`context-destroy-with-entry`** — уничтожение самого Context
+`takeUntil` закрывает только подписку. Сам Context уничтожается отдельно, см. `context-destroy-with-entry`. Вместо `takeUntil` можно отписаться явно в `onLeave`/destroy-хуке.

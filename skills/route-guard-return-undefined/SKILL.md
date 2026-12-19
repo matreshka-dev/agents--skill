@@ -1,22 +1,14 @@
 ---
 name: route-guard-return-undefined
 description: >-
-  Implements Matreshka BFF route guards by returning undefined to fall through
-  to the next handler, plus wildcard fallback routes. Use when adding protected
-  routes, auth checks, or 403/404 pages.
+  Route guard в Matreshka BFF: callback addPage возвращает undefined, чтобы Router
+  перешёл к следующему подходящему обработчику, плюс fallback-маршрут `**`.
+  Применяй при защищённых маршрутах, проверках доступа и страницах 403/404.
 ---
 
-# Route guard: `undefined` и fallback (Matreshka BFF)
+# Route guard: `undefined` и fallback
 
-## Правило
-
-1. Callback `addPage` может вернуть `undefined` — `Router` ищет **следующий** подходящий handler.
-2. Guard на BFF: проверка доступа → `Page` или `undefined`.
-3. Отдельный маршрут `**` (или цепочка) — для 403/404/forbidden.
-
-Данные для guard **до** создания страницы (JWT, tenant) — **`client.storage`**, см. **`storage-vs-context`**.
-
-## Шаблон
+Callback `addPage` может вернуть `undefined` — тогда `Router` ищет следующий подходящий handler. На этом строится guard: проверил доступ, вернул `Page` либо `undefined`, а отдельный маршрут `**` (или цепочка маршрутов) показывает 403/404.
 
 ```typescript
 app.router.addPage("/admin", async (client) => {
@@ -29,35 +21,22 @@ app.router.addPage("/admin", async (client) => {
 app.router.addPage("**", async () => new ForbiddenPage());
 ```
 
-Параметры path:
+Параметры пути и wildcard-группы:
 
 ```typescript
-app.router.addPage("/users/{id}", async (_client, params) => {
-  return new UserPage(params.id);
-});
-```
-
-Wildcard группы:
-
-```typescript
+app.router.addPage("/users/{id}", async (_client, params) => new UserPage(params.id));
 app.router.addPage("/docs/*", async () => new DocsSectionPage());
 ```
 
-## Антипаттерны
+Не бросай `throw` вместо `undefined`, если нужен следующий handler: исключение до fallback не дойдёт.
 
 ```typescript
-// ❌ throw вместо fall-through, если нужен следующий handler
+// плохо
 app.router.addPage("/admin", async () => {
   if (!isAdmin) throw new Error("forbidden");
 });
-
-// ❌ JWT только из Context до создания Page — нужен storage
 ```
 
-Возврат `new ForbiddenPage()` из guard **может** быть осознанным выбором, но тогда отдельный `**` не подхватит тот же сценарий — проектируй цепочку явно.
+Вернуть `new ForbiddenPage()` прямо из guard тоже можно, но тогда `**` этот случай не подхватит, так что цепочку проектируй явно.
 
-## Чеклист
-
-- [ ] Нет доступа → `undefined` или согласованная Page-заглушка
-- [ ] Есть fallback (`**` или следующий handler)
-- [ ] Pre-route auth data → **`storage-vs-context`**
+Данные для guard, которые нужны до создания страницы (JWT, tenant), бери из `client.storage`, а не из Context — см. `storage-vs-context`.

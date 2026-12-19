@@ -1,87 +1,32 @@
 ---
 name: prefer-local-actions
 description: >-
-  Prefers Matreshka client-only LocalAction over server handlers when an
-  interaction only changes UI or invokes a client API. Covers component.local,
-  instance.local, Context/ContextRef local actions, and global local actions.
-  Use when adding or reviewing BFF event actions, component commands, context
-  updates, animation, clipboard, or other client-side UI behavior.
+  Когда выбирать клиентский LocalAction вместо серверного handler и как
+  адресовать локальные действия: component.local, instance.local, глобальный
+  local. Применять при добавлении или ревью событий, команд компонентов,
+  анимации, clipboard и другого чисто клиентского поведения.
 ---
 
-# Локальные действия Matreshka BFF
+# Когда выбирать LocalAction
 
-## Основное правило
+Если действию не нужны BFF, backend, бизнес-правила, авторизация или серверный результат, делай его `LocalAction`: client runtime выполняет его сразу, без `server-interaction` и ожидания round-trip. Server handler нужен, когда надо обратиться к backend, проверить права или инварианты на актуальных данных, сохранить данные на сервере или обработать серверную ошибку.
 
-Если действие не требует BFF, backend, бизнес-правил, авторизации или серверного
-результата, предпочитай `LocalAction` серверному обработчику. Локальное действие
-исполняется client runtime сразу, без `server-interaction` и без ожидания
-round-trip.
+`conditions` у `LocalAction` фильтруют только на клиенте. Это не проверка безопасности и не бизнес-правило, их место в server handler (`server-action-validate-in-handler`).
 
-Используй server handler, когда нужно:
+Как совмещать local и server в одном событии, описано в `local-actions-boundaries`.
 
-- выполнить backend или асинхронную серверную операцию;
-- проверить права, бизнес-инварианты или актуальные данные на BFF;
-- сохранить данные на сервере;
-- получить серверный результат или обработать серверную ошибку.
+## Контекст
 
-`conditions` у `LocalAction` — только клиентская фильтрация перед выполнением.
-Они не являются проверкой безопасности или бизнес-правилом.
+Для изменений Context используй `context.local.*` и `ref.local.*`, это отдельная тема: операции — в `instant-ui-set-context-value`, `{ sync: false }` — в `context-local-sync-false`. `context.set` / `ref.set` не заменяй на `.local`, если запись должна произойти на BFF.
 
-## Где искать локальное API
+## Компоненты: component и instance
 
-### Контекст и ContextRef
+У local API компонента два уровня адресации:
 
-Для мгновенного изменения клиентского зеркала контекста используй:
+- `component.local.*` адресовано базовому id компонента и выполняется у всех его активных instances в текущем клиенте. Это broadcast внутри одного client runtime, откуда пришло взаимодействие; другие клиенты его не получают.
+- `instance.local.*` адресовано `instance.id` и выполняется у одного DOM-инстанса.
 
-```ts
-button(
-  {
-    onClick: this.context.local.set({ loading: true }, { sync: false }),
-  },
-  [text("Загрузить")],
-);
-
-button({ onClick: this.context.local.toggle("enabled") }, [
-  text("Переключить"),
-]);
-
-button({ onClick: this.context.local.inc("quantity") }, [text("+1")]);
-button({ onClick: this.context.local.dec("quantity") }, [text("-1")]);
-```
-
-Если есть `ContextRef`, локальное действие можно вызвать на нём:
-
-```ts
-const enabledRef = this.context.ref("enabled");
-const quantityRef = this.context.ref("quantity");
-
-button({ onClick: enabledRef.local.toggle() }, [text("Переключить")]);
-button({ onClick: quantityRef.local.dec() }, [text("Уменьшить")]);
-```
-
-- `context.local.set(patch)` поддерживает dotted paths и несколько полей.
-- `ref.local.set(value)` записывает значение конкретного ref.
-- `toggle` предназначен для boolean-полей.
-- `inc`/`dec` предназначены для числовых полей; шаг по умолчанию равен `1`.
-- По умолчанию обновление сразу на клиенте, затем клиент шлёт `context-values`
-  на BFF (путь в `schema`). `{ sync: false }` пишет только зеркало — когда
-  серверу значение не нужно; см. **`context-local-sync-false`**.
-
-Не заменяй `context.set` или `ref.set` на `.local`, если изменение должно
-произойти именно на BFF в серверном обработчике.
-
-### Компонент: два уровня адресации
-
-У component local API есть два уровня:
-
-1. `component.local.*` — действие адресовано базовому id компонента и
-   выполняется у всех его активных instances **в текущем клиенте**. Это
-   client-only broadcast внутри одного client runtime, откуда пришёл
-   interaction; другие подключённые клиенты его не получают.
-2. `instance.local.*` — действие адресовано `instance.id` и выполняется только
-   у конкретного DOM-инстанса.
-
-В обработчике `instance` приходит из события:
+`Component` — BFF-объект с базовым `id`, `ComponentInstance` — одно появление компонента на клиенте. В обработчике события `instance` приходит в аргументе:
 
 ```ts
 const map = new Map({
@@ -101,98 +46,38 @@ button(
 );
 ```
 
-До клика, когда нужен известный инстанс, используй `createInstance()` и положи
-каждый созданный `ComponentInstance` в дерево только один раз.
+Если instance нужен до события, создай его через `createInstance()` и положи каждый созданный `ComponentInstance` в дерево только один раз.
 
-Типовые локальные методы компонентов:
+Типовые локальные методы:
 
-- `map.local.setCenter`, `setZoom`, `zoomIn`, `zoomOut`;
-- `board.local.setCenter`, `setZoom`, `zoomIn`, `zoomOut`;
-- `stack.local.scrollTo`;
-- `camera.local.switchCamera`;
+- `map.local` и `board.local`: `setCenter`, `setZoom`, `zoomIn`, `zoomOut`;
+- `stack.local.scrollTo`, `camera.local.switchCamera`;
 - команды `textEditor.local`;
-- `dialog.local.close` и `popover.local.close`.
+- `dialog.local.close`, `popover.local.close`.
 
-Параметры component local API обычно совпадают с соответствующими серверными
-командами. Локальному методу дополнительно можно передать `ActionConfig` с
-`conditions`.
+Параметры обычно совпадают с серверными командами; дополнительно можно передать `ActionConfig` с `conditions`.
 
-Для закрытия entry выбирай область явно:
+Закрытие entry — выбери область явно:
 
 ```ts
 instance.local.close(); // один dialog/popover
-instance.component.local.close(); // все instances этого компонента в текущем клиенте
+instance.component.local.close(); // все instances компонента в текущем клиенте
 ```
 
-Это отличается от серверной команды `component.close()`: она выполняется на BFF
-и может отправить команду инстансам компонента на разных подключённых клиентах
-(или только явно переданным instances).
+Внутри самого entry dialog/popover доступно `this.local.close()` — закрытие без round-trip. Серверное `component.close()` / `this.close()` выполняется на BFF и может отправить команду инстансам на разных клиентах (или только явно переданным instances); используй его, когда нужен ack с BFF.
 
-Не путай адресацию:
+## Глобальные действия
 
-- `Component` — BFF-объект с базовым `id`;
-- `ComponentInstance` — одно появление компонента на клиенте с `instance.id`.
-
-### Глобальные локальные действия
-
-Глобальный объект `local` используют для действий, не принадлежащих одному
-компоненту:
+Действия, не привязанные к компоненту, лежат в объекте `local`:
 
 ```ts
 import { local } from "@matreshka/bff/core";
 
-button(
-  {
-    onClick: [local.writeTextToClipboard("Скопировано")],
-  },
-  [text("Скопировать")],
-);
+button({ onClick: [local.writeTextToClipboard("Скопировано")] }, [
+  text("Скопировать"),
+]);
 ```
 
-`local.animate(...)` также является глобальным локальным действием; ему
-передаётся полная конфигурация анимации (`duration` и `effects`). Глобальные
-действия не имеют component target. Для анимации конкретного компонента можно
-указать `componentId` или использовать его `component.local`/`instance.local`,
-если такой метод доступен.
+`local.animate(...)` тоже глобальное: ему передают полную конфигурацию (`duration`, `effects`). Для анимации конкретного компонента укажи `componentId` или используй `component.local` / `instance.local`, если там есть такой метод.
 
-## Локальное и серверное действие вместе
-
-Одно событие может выполнять несколько действий. Локальный UI-эффект можно
-запустить сразу, а серверную работу оставить `ServerAction`:
-
-```ts
-button(
-  {
-    onClick: [
-      this.context.local.set({ loading: true }, { sync: false }),
-      async () => {
-        await this.orders.submit();
-        this.context.set("loading", false);
-      },
-    ],
-  },
-  [text("Отправить")],
-);
-```
-
-Для полноценной формы с loading и защитой от повторной отправки используй
-паттерн из `prevent-duplicate-form-submit` (`loading` с `{ sync: false }`):
-локально меняй UI, но критические проверки выполняй в серверном обработчике.
-
-## Проверка перед реализацией
-
-- [ ] Действие действительно client-only и не требует серверных данных?
-- [ ] Для Context выбран `context.local` или существующий `ref.local`?
-- [ ] Для компонента выбран правильный уровень: все instances или один?
-- [ ] Если нужен один instance до события, создан отдельный `createInstance()`?
-- [ ] `conditions` не используются как auth/business gate?
-- [ ] Серверная операция, права и инварианты остаются в server handler?
-- [ ] Для нескольких действий сохранён нужный порядок и типы обработчиков?
-
-## Связанные скиллы
-
-- `instant-ui-set-context-value` — подробные операции `context.local` и
-  `ref.local`.
-- `context-local-sync-false` — когда `{ sync: false }` и ключ вне schema.
-- `server-action-validate-in-handler` — проверки прав и инвариантов в BFF.
-- `prevent-duplicate-form-submit` — loading и защита от повторной отправки формы.
+Связанные скиллы: `instant-ui-set-context-value`, `context-local-sync-false`, `local-actions-boundaries`, `prevent-duplicate-form-submit`.

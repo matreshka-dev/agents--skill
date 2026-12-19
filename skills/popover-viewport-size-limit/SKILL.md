@@ -1,28 +1,22 @@
 ---
 name: popover-viewport-size-limit
 description: >-
-  Matreshka client caps Popover to the screen: with positionArea dynamic max
-  to viewport edge; without positionArea CSS 100vh/100vw. Scroll on inner
-  column/surface. Use when editing select-popover, Popover positionArea, or
-  Overflow.Auto on popover content.
+  Как клиент Matreshka ограничивает Popover размером экрана: с positionArea —
+  динамический max до края viewport, без него — CSS 100vh/100vw; прокрутка на
+  внутреннем column/surface. Применять при правке select-popover, positionArea
+  и Overflow.Auto в содержимом popover.
 ---
 
-# Popover: лимит по экрану (Matreshka BFF)
+# Лимит размера Popover по экрану
 
-**Не путать:** это поведение **клиента**, не поле BFF. Открытие popover — **`dialog-vs-popover-platform`**. Overlays внутри popover — **`page-overlays-method-vs-set-overlays`**.
+Это поведение клиента, отдельного поля в BFF для него нет. Любой popover из `showPopover` ограничивается экраном:
 
-## Правило
+- с `positionArea` клиент считает max-height/max-width до края visual viewport от места у якоря (через JS, переменные `--popover-max-*`);
+- без `positionArea` действуют CSS `max-height: 100vh` и `max-width: 100vw`, а позицию выбирает браузер.
 
-| Что | Как |
-| --- | --- |
-| Позиция рядом с якорем | `positionArea` (например `PopoverPositionArea.LogicalBlockEnd`) относительно **визуального anchor**; при `showPopover({ anchor, source }, …)` это не обязательно тот же DOM, что source |
-| Лимит по экрану | **Всегда** для popover из `showPopover` |
-| С `positionArea` | max-height/max-width до края **visual viewport** от положения у якоря (JS, `--popover-max-*`) |
-| Без `positionArea` | **max-height: 100vh**, **max-width: 100vw** (CSS); позицию задаёт браузер |
-| Длинный список | `Overflow.Auto` на **внутреннем** `column` / `surface` |
-| Зазор до края экрана | `padding` / `gap` у потомков в `content` |
+Поэтому для меню у кнопки задавай `positionArea` (например `PopoverPositionArea.LogicalBlockEnd`): положение считается от визуального anchor, а при `showPopover({ anchor, source }, …)` это не обязательно тот же DOM-узел, что и source. Полагаться на позицию браузера и 100vh/100vw стоит только если привязка к якорю не нужна.
 
-## Шаблон (select у якоря)
+Прокрутка у корня popover не появится. Длинный список оборачивай во внутренний `column` или `surface` с `Overflow.Auto`, а отступ от края экрана давай через `padding`/`gap` потомков в `content`.
 
 ```typescript
 super({
@@ -38,18 +32,6 @@ super({
 });
 ```
 
-## Не делать
+Лимит в BFF дублировать не надо (`70vh`, лишний `basis` «чтобы влезло») — клиент уже всё ограничивает.
 
-- Не дублировать лимит в BFF (`70vh`, лишний `basis` «чтобы влезло») — клиент уже ограничивает.
-- Не ждать скролла на **корне** popover — прокрутка у потомков с `Overflow.Auto`.
-- Меню **у кнопки** → задайте **`positionArea`**, не полагайтесь только на UA-позицию и 100vh/100vw.
-
-## Связанные материалы
-
-- Comin: `docs/matreshka/usage/components-list.md` — «Ограничение размера по экрану»
-
-## Чеклист
-
-- [ ] Dropdown / select у якоря → `positionArea`
-- [ ] Длинный контент → `Overflow.Auto` на inner `column` или `surface`
-- [ ] Отступ от края → padding/gap в `content`
+Открытие popover — `dialog-vs-popover-platform`. Подробнее: docs `matreshka/usage/components-list.md`, раздел «Ограничение размера по экрану».

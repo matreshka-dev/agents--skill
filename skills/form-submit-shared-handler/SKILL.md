@@ -1,30 +1,14 @@
 ---
 name: form-submit-shared-handler
 description: >-
-  Wraps Matreshka BFF form fields and confirmation controls in form() and
-  reuses one handler for form onSubmit and the confirmation button onClick.
-  Use when creating, editing, or reviewing forms, inputs with a confirmation
-  action, or submit flows for web and mobile.
+  Поля и кнопка подтверждения Matreshka BFF оборачиваются в form(), а form.onSubmit
+  и button.onClick используют один общий обработчик. Применяй при создании и ревью форм
+  и полей с кнопкой подтверждения для web и mobile.
 ---
 
-# Общий обработчик подтверждения формы (Matreshka BFF)
+# Один обработчик для submit и клика
 
-## Правило
-
-При создании формы:
-
-1. Оборачивай поля и кнопку подтверждения в компонент `form`.
-2. Выноси подтверждение в одну функцию.
-3. Передавай эту же функцию в `onSubmit` формы и `onClick` кнопки подтверждения.
-
-Это два сценария подтверждения одной формы:
-
-- `onSubmit` обрабатывает Enter, action мобильной клавиатуры и стандартный submit;
-- `onClick` обрабатывает явное нажатие кнопки.
-
-Оба сценария должны запускать одну и ту же логику.
-
-## Шаблон
+Поля и кнопку подтверждения клади внутри `form`, а логику подтверждения выноси в одну функцию и передавай её и в `form.onSubmit`, и в `button.onClick`. `onSubmit` срабатывает на Enter, action мобильной клавиатуры и стандартный submit, `onClick` — на явное нажатие. Это два пути к одной операции, и с общим обработчиком они не разойдутся при правках.
 
 ```typescript
 const submitForm = () => {
@@ -32,42 +16,12 @@ const submitForm = () => {
   this.context.set({ result: `Привет, ${name}` });
 };
 
-form(
-  {
-    onSubmit: submitForm,
-  },
-  [
-    textInput(this.context.ref("name")),
-    button({ onClick: submitForm }, [text("Отправить")]),
-  ],
-);
-```
-
-## Не делать
-
-```typescript
-// ❌ Поля и подтверждение не объединены компонентом form
-column([
+form({ onSubmit: submitForm }, [
   textInput(this.context.ref("name")),
   button({ onClick: submitForm }, [text("Отправить")]),
 ]);
-
-// ❌ Submit и клик выполняют разную логику
-form(
-  { onSubmit: submitForm },
-  [
-    textInput(this.context.ref("name")),
-    button({ onClick: confirmByClick }, [text("Отправить")]),
-  ],
-);
 ```
 
-Не копируй тело обработчика в два callback: используй одну ссылку на функцию, чтобы сценарии не расходились при последующих изменениях.
+Копировать тело в два callback или держать две реализации (`confirmByClick` рядом с `submitForm`) не стоит. Если же поля и кнопка лежат в обычном `column` без `form`, Enter и клавиатурный submit работать не будут.
 
-## Чеклист агента
-
-- [ ] Поля и кнопка подтверждения находятся внутри `form`
-- [ ] Основная логика подтверждения вынесена в общий обработчик
-- [ ] `form.onSubmit` ссылается на общий обработчик
-- [ ] `button.onClick` ссылается на тот же обработчик
-- [ ] Для submit и клика нет двух независимых реализаций одной операции
+Защита от повторной отправки (флаг `loading`, условие на `ServerAction`) описана в `prevent-duplicate-form-submit`.

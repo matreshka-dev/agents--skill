@@ -1,26 +1,21 @@
 ---
 name: page-overlays-method-vs-set-overlays
 description: >-
-  Chooses Matreshka Page overlays() versus currentClientPlatform setOverlays
-  in boot for FAB and snackbars—not showDialog/showPopover or stack.overlays.
+  Выбор между Page.overlays() и currentClientPlatform().setOverlays() в boot для
+  FAB, нижних панелей и snackbar. Применять для наложений поверх страницы, но
+  не для showDialog/showPopover и не для stack.overlays.
 ---
 
-# Overlays страницы: `overlays()` vs `setOverlays()` (Matreshka BFF)
+# Overlays страницы: `overlays()` и `setOverlays()`
 
-**Не путать:** это **наложение компонента на страницу/клиента** (якоря `OverlayAnchor`). Модальные **Dialog/Popover** через **`showDialog` / `showPopover`** — скилл **`dialog-vs-popover-platform`**. Локальный badge на **`stack.overlays`** — docs overlays.md.
+Речь о компонентах, закреплённых на странице или клиенте через якоря `OverlayAnchor`. Модальные Dialog/Popover открываются через `showDialog` / `showPopover` — см. `dialog-vs-popover-platform`. Локальные бейджи на компоненте — `stack.overlays`, они описаны в docs (overlays.md).
 
-## Правило
+Выбор простой:
 
-| Способ                                         | Когда                                                                            |
-| ---------------------------------------------- | -------------------------------------------------------------------------------- |
-| **`protected overlays()`** у `Page`            | FAB, нижняя панель, snackbar **на уровне страницы** — декларативно в классе Page |
-| **`currentClientPlatform().setOverlays([…])`** | Глобальные overlays клиента; часто в **`boot()`**                                |
+- FAB, нижняя панель или snackbar, принадлежащие конкретной странице, — метод `protected overlays()` у `Page`. Это декларативно и живёт вместе со страницей.
+- Глобальные overlays клиента, не привязанные к странице, — `currentClientPlatform().setOverlays([...])`, обычно в `boot()`.
 
-Якоря — **`OverlayAnchor.Start` / `End`** (скилл **`layout-start-end-not-left-right`**).
-
-Overlays — только **`overlay({…})`** (класс, не Component; plain object запрещён).
-
-## Шаблон Page
+В обоих случаях overlay создаётся только через `overlay({...})`: это класс, обычный объект не подойдёт. Якоря — `OverlayAnchor.*`, горизонтальные — `Start`/`End` (см. `layout-start-end-not-left-right`).
 
 ```typescript
 class ListPage extends Page {
@@ -39,8 +34,6 @@ class ListPage extends Page {
 }
 ```
 
-## Шаблон `setOverlays` в boot
-
 ```typescript
 override async boot() {
   currentClientPlatform().setOverlays([
@@ -54,10 +47,4 @@ override async boot() {
 }
 ```
 
-Согласуй порядок с **`await super.boot()`** и **`context-init-in-boot`**, если overlays зависят от `get()`.
-
-## Чеклист
-
-- [ ] FAB/snackbar на маршруте → `Page.overlays()` или `setOverlays`
-- [ ] Подтверждение/меню по клику → **`dialog-vs-popover-platform`**
-- [ ] Safe area → **`safe-area-for-page-dialog-overlays`**
+Если overlays в `boot()` зависят от `get()` из контекста, учти порядок с `super.boot()` — см. `context-init-in-boot`. Отступы под вырезы экрана для overlay — `safe-area-for-page-dialog-overlays`.

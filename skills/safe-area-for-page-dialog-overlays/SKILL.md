@@ -1,55 +1,21 @@
 ---
 name: safe-area-for-page-dialog-overlays
 description: >-
-  Ensures Matreshka BFF Page and Dialog content and overlays cover all safe-area
-  sides exactly once per nested branch. Use when creating or reviewing pages,
-  dialogs, fullscreen content, or their overlays for notches and system UI.
+  Покрытие safe area (Top, Bottom, Start, End) в Page, Dialog и их overlays:
+  каждая сторона ровно один раз на ветку дерева. Применять при создании и
+  ревью страниц, диалогов и fullscreen-контента с учётом вырезов и системного UI.
 ---
 
-# Safe area для Page, Dialog и overlays в Matreshka BFF
+# Safe area для Page, Dialog и overlays
 
-## Правило
+Клиент не убирает вложенные safe area автоматически: если родитель и потомок оба содержат `SafeAreaSide.Top`, верхний inset добавится дважды. Поэтому в каждой ветке дерева каждая из четырёх сторон (`Top`, `Bottom`, `Start`, `End`) должна быть назначена ровно одному контейнеру.
 
-При создании или проверке `Page` и `Dialog` учитывай устройства с вырезами
-экрана и системными элементами интерфейса.
+Деревья проверяются независимо друг от друга. Safe area в `content()` не защищает overlay, даже если он визуально лежит поверх страницы:
 
-Отдельно проверь каждое дерево рендера:
+- `content` страницы и каждый компонент из `Page.overlays()`;
+- `content` диалога и каждый компонент из `Dialog.overlays`.
 
-1. `content` страницы;
-2. каждый компонент из `Page.overlays()`;
-3. `content` диалога;
-4. каждый компонент из `Dialog.overlays`.
-
-В каждом таком дереве должны быть покрыты все стороны:
-
-- `SafeAreaSide.Top`;
-- `SafeAreaSide.Bottom`;
-- `SafeAreaSide.Start`;
-- `SafeAreaSide.End`.
-
-Назначай каждую сторону тому контейнеру, где это естественно для структуры
-интерфейса и лаконично в коде. Контейнер не обязан быть корневым:
-
-- `Top` обычно относится к контейнеру header;
-- `Bottom` — к контейнеру нижнего меню или панели действий;
-- `Start` и `End` — к контейнерам контента, header и нижней панели, которые
-  доходят до соответствующих краёв экрана.
-
-Все четыре стороны на одном корневом `stack` или его алиасе допустимы, только
-если этот контейнер действительно является общей полноэкранной обёрткой и
-такое решение не усложняет внутреннюю раскладку.
-
-## Не дублируй сторону во вложенных контейнерах
-
-Для любой ветки дерева одна сторона safe area должна применяться только один
-раз. Клиент не исключает вложенные safe area автоматически: если родитель и
-потомок содержат `SafeAreaSide.Top`, оба добавят верхний системный inset.
-
-Если сторона уже назначена верхнему контейнеру, не назначай её вложенному
-контейнеру. Когда вложенный компонент должен отвечать за сторону, убери эту
-сторону у его предка.
-
-## Page
+Сторону отдавай тому контейнеру, которому она естественно принадлежит, он не обязан быть корнем: `Top` — header, `Bottom` — нижней панели, `Start`/`End` — всем блокам, которые доходят до боковых краёв. Все четыре стороны на одном корневом `stack` подходят, только если это действительно общая полноэкранная обёртка и внутренняя раскладка от этого не усложняется.
 
 ```typescript
 const allSafeAreaSides = [
@@ -64,9 +30,7 @@ class UsersPage extends Page {
     return [
       column([
         surface(
-          {
-            safeArea: [SafeAreaSide.Top, SafeAreaSide.Start, SafeAreaSide.End],
-          },
+          { safeArea: [SafeAreaSide.Top, SafeAreaSide.Start, SafeAreaSide.End] },
           [pageHeader],
         ),
         column(
@@ -94,39 +58,26 @@ class UsersPage extends Page {
     return [
       overlay({
         anchors: [OverlayAnchor.Bottom, OverlayAnchor.End],
-        component: column(
-          {
-            safeArea: allSafeAreaSides,
-          },
-          [createUserButton],
-        ),
+        component: column({ safeArea: allSafeAreaSides }, [createUserButton]),
       }),
     ];
   }
 }
 ```
 
-Overlay страницы является отдельным деревом. Safe area в `content()` не
-защищает компонент из `overlays()`, поэтому overlay проверяй независимо.
-
-## Dialog
+Диалог устроен так же: `content` раскладывается по header / контент / actions, а каждый overlay из `overlays` получает `safeArea: allSafeAreaSides`.
 
 ```typescript
 new Dialog({
   content: [
     column([
       surface(
-        {
-          safeArea: [SafeAreaSide.Top, SafeAreaSide.Start, SafeAreaSide.End],
-        },
+        { safeArea: [SafeAreaSide.Top, SafeAreaSide.Start, SafeAreaSide.End] },
         [dialogHeader],
       ),
-      column(
-        {
-          safeArea: [SafeAreaSide.Start, SafeAreaSide.End],
-        },
-        [dialogContent],
-      ),
+      column({ safeArea: [SafeAreaSide.Start, SafeAreaSide.End] }, [
+        dialogContent,
+      ]),
       row(
         {
           safeArea: [SafeAreaSide.Bottom, SafeAreaSide.Start, SafeAreaSide.End],
@@ -138,46 +89,19 @@ new Dialog({
   overlays: [
     overlay({
       anchors: [OverlayAnchor.Top, OverlayAnchor.End],
-      component: column(
-        {
-          safeArea: allSafeAreaSides,
-        },
-        [closeButton],
-      ),
+      component: column({ safeArea: allSafeAreaSides }, [closeButton]),
     }),
   ],
 });
 ```
 
-Для диалога `content` и каждый overlay также считаются независимыми деревьями
-проверки.
-
-## Не делать
+Типичная ошибка — повтор стороны у предка и потомка. Если сторону должен обрабатывать вложенный компонент, сними её с предка.
 
 ```typescript
-column(
-  {
-    safeArea: [SafeAreaSide.Top],
-  },
-  [
-    column(
-      {
-        // ❌ Top применится второй раз
-        safeArea: [SafeAreaSide.Top, SafeAreaSide.Bottom],
-      },
-      [content],
-    ),
-  ],
-);
+column({ safeArea: [SafeAreaSide.Top] }, [
+  // Top здесь уже учтён родителем и применится второй раз
+  column({ safeArea: [SafeAreaSide.Top, SafeAreaSide.Bottom] }, [content]),
+]);
 ```
 
-## Чеклист агента
-
-- [ ] В `Page.content()` покрыты `Top`, `Bottom`, `Start` и `End`
-- [ ] Каждая сторона назначена наиболее подходящему контейнеру, а не обязательно корню
-- [ ] Каждый компонент из `Page.overlays()` проверен как отдельное дерево
-- [ ] В `Dialog.content` покрыты все четыре стороны
-- [ ] Каждый компонент из `Dialog.overlays` проверен как отдельное дерево
-- [ ] Одна сторона safe area не повторяется у предка и потомка
-- [ ] Используются логические стороны `Start` и `End`, а не `Left` и `Right`
-- [ ] Для контейнера с фиксированным `flexItem.basis` safe area вынесена на обёртку
+Если у контейнера с safe area ещё и фиксированный `flexItem.basis`, вынеси safe area на обёртку — см. `safe-area-with-fixed-flex-item`. Стороны `Start`/`End` вместо Left/Right — `layout-start-end-not-left-right`.

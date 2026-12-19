@@ -1,74 +1,24 @@
 ---
 name: safe-area-with-fixed-flex-item
 description: >-
-  Separates Matreshka BFF safeArea from a fixed pixel flexItem basis so system
-  insets do not shrink content. Use when building fixed-height bottom or top
-  bars, fixed-width side panels, fullscreen layouts, dialogs, or overlays.
+  Как совмещать safeArea и фиксированный flexItem.basis в Matreshka BFF:
+  safeArea на внешней обёртке, basis и padding на внутреннем контейнере.
+  Применять для нижних и верхних панелей фиксированной высоты, боковых панелей
+  фиксированной ширины, диалогов и overlays.
 ---
 
-# `safeArea` с фиксированным `flexItem` в Matreshka BFF
+# `safeArea` вместе с фиксированным `flexItem`
 
-## Правило
-
-Не задавай пиксельный `flexItem.basis` и `safeArea` одному контейнеру.
-
-Создай два уровня:
-
-1. внешний Stack или его алиас (`column`, `row`, `surface`) содержит только `safeArea`;
-2. внутренний контейнер содержит фиксированный `flexItem` и нужный `padding`.
-
-У обёртки с `safeArea` не должно быть фиксированного `flexItem` или `padding`.
-
-## Почему
-
-Пиксельный `flexItem.basis` задаёт размер контейнера целиком, включая `padding`.
-Safe area прибавляется к padding, поэтому на одном контейнере системный inset
-уменьшает доступную контентную область:
+Пиксельный `flexItem.basis` задаёт размер контейнера целиком, включая `padding`, а safe area прибавляется к padding. Если повесить всё на один контейнер, системный inset съест место у контента:
 
 ```text
 контент = basis − padding по оси − safe area по оси
 ```
 
-Значение inset определяется клиентом и платформой, поэтому его нельзя заранее
-учесть в `basis` на BFF.
-
-## Правильный паттерн
+Размер inset известен только клиенту и платформе, так что заранее заложить его в `basis` на BFF нельзя. Решение — два уровня: внешний stack (или алиас — `column`, `row`, `surface`) держит только `safeArea`, внутренний — фиксированный `flexItem` и `padding`.
 
 ```typescript
-column(
-  {
-    safeArea: [SafeAreaSide.Bottom],
-  },
-  [
-    surface(
-      {
-        direction: StackDirection.Horizontal,
-        flexItem: { basis: 56 },
-        padding: { horizontal: 16 },
-      },
-      [text("Нижняя панель")],
-    ),
-  ],
-);
-```
-
-Внешний контейнер увеличивается на системный inset. Внутренний сохраняет
-заданный `basis`, а его контент не сжимается из-за safe area.
-
-## Учитывай ось родителя
-
-`flexItem` действует по главной оси родительского Stack:
-
-- в `column` фиксируется высота, поэтому конфликтуют `Top` и `Bottom`;
-- в `row` фиксируется ширина, поэтому конфликтуют `Start` и `End`.
-
-При `flexItem: { grow: 1 }` контейнер занимает долю свободного места, поэтому
-`padding` и `safeArea` не отнимают фиксированный пиксельный бюджет.
-
-## Не делать
-
-```typescript
-// ❌ Системный inset уменьшит место для контента внутри basis: 56
+// Плохо: inset уменьшит область контента внутри basis: 56
 surface(
   {
     flexItem: { basis: 56 },
@@ -77,12 +27,20 @@ surface(
   },
   [text("Нижняя панель")],
 );
+
+// Хорошо: обёртка растёт на размер inset, панель сохраняет 56
+column({ safeArea: [SafeAreaSide.Bottom] }, [
+  surface(
+    {
+      direction: StackDirection.Horizontal,
+      flexItem: { basis: 56 },
+      padding: { horizontal: 16 },
+    },
+    [text("Нижняя панель")],
+  ),
+]);
 ```
 
-## Чеклист агента
+`flexItem` работает по главной оси родителя, поэтому конфликт возникает только по ней: в `column` фиксируется высота, и спорят `Top` и `Bottom`; в `row` фиксируется ширина, и спорят `Start` и `End`. С `flexItem: { grow: 1 }` проблемы нет — контейнер берёт долю свободного места, а не фиксированный бюджет в пикселях.
 
-- [ ] `safeArea` находится на внешнем Stack или его алиасе
-- [ ] У обёртки с `safeArea` нет фиксированного `flexItem` и `padding`
-- [ ] Фиксированный `flexItem.basis` находится на внутреннем контейнере
-- [ ] `padding` находится на внутреннем контейнере
-- [ ] Сторона safe area проверена относительно главной оси родителя
+Общие правила покрытия сторон safe area в Page и Dialog — в `safe-area-for-page-dialog-overlays`.

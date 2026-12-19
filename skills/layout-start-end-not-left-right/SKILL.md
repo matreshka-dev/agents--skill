@@ -1,24 +1,20 @@
 ---
 name: layout-start-end-not-left-right
 description: >-
-  Uses Matreshka BFF Start, End, OverlayAnchor, and SafeAreaSide for
-  horizontal layout and RTL-safe positioning, not Left or Right. Use when
-  setting padding, alignment, overlays, or safe area on stacks and pages.
+  Горизонтальные стороны в Matreshka BFF задаются логически: Start/End,
+  OverlayAnchor, SafeAreaSide, а не Left/Right. Применять при настройке padding,
+  выравнивания, overlays и safe area у stack и страниц.
 ---
 
-# `Start` / `End` вместо Left / Right (Matreshka BFF)
+# `Start` / `End` вместо Left / Right
 
-## Правило
+Горизонталь в API Matreshka описывается логическими сторонами: `Start` — начало строки (в LTR слева, в RTL справа), `End` — конец. Так один и тот же BFF-код работает и в LTR, и в RTL, а `Left`/`Right` в props просто не существуют.
 
-Горизонталь в API — **логические** стороны:
+Где встречается:
 
-- **`Start`** / **`End`** — начало/конец строки (LTR: left/right; RTL: наоборот).
-- **`OverlayAnchor.Start`**, **`OverlayAnchor.End`** — якоря overlay.
-- **`SafeAreaSide.Start`**, **`SafeAreaSide.End`** — safe area.
-
-Не использовать несуществующие или LTR-only **`Left`** / **`Right`** в props Matreshka.
-
-## Примеры
+- `padding: { start, end, top, bottom }`;
+- `OverlayAnchor.Start` / `OverlayAnchor.End`;
+- `SafeAreaSide.Start` / `SafeAreaSide.End`.
 
 ```typescript
 stack(
@@ -42,15 +38,6 @@ overlay({
 });
 ```
 
-Выравнивание в row/column — `align`, `justify` с start/end там, где это предусмотрено DSL (см. docs layout).
+Для `align` и `justify` в row/column тоже используй start/end, где DSL это предусматривает (см. docs по layout).
 
-## Чеклист
-
-- [ ] Padding и safe area — `Start`/`End`
-- [ ] Overlay anchors — не «left/right»
-- [ ] Один BFF-код для LTR и RTL
-
-## Связанные скиллы
-
-- **`safe-area-for-page-dialog-overlays`**
-- **`flex-item-in-stack`**
+Связанные скиллы: `safe-area-for-page-dialog-overlays`, `flex-item-in-stack`.

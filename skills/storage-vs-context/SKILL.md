@@ -1,43 +1,33 @@
 ---
 name: storage-vs-context
 description: >-
-  Chooses Matreshka client storage versus BFF Context for auth tokens,
-  tenant ids, and UI state. Use when persisting data, route guards, or
-  designing page state.
+  Что класть в клиентский `client.storage`, а что в BFF Context: токены,
+  tenant id, флаги онбординга против состояния страницы и формы. Применять при
+  сохранении данных, в route guard и при проектировании состояния страницы.
 ---
 
-# `storage` vs `Context` (Matreshka BFF)
+# `client.storage` или `Context`
 
-## Правило
+`client.storage` хранит данные клиента: он держит snapshot в `client-state`, переживает reload и сессии, и доступен в роутере ещё до создания `Page`. `Context` живёт на BFF, синхронизируется с клиентом и описывает состояние текущего сценария: поля формы, списки, loading UI.
 
-| | **`client.storage`** | **`Context`** |
-| --- | --- | --- |
-| Где живёт | Клиент (snapshot в `client-state`) | BFF, sync с клиентом |
-| Жизненный цикл | Между сессиями / reload | Сценарий страницы, формы, списка |
-| Типичное использование | JWT, tenant id, onboarding flags | Поля формы, списки, loading UI |
-| Доступ в router | `client.storage.get("jwt")` | Обычно после создания `Page` |
-
-- **Context** — состояние текущего UI-сценария.
-- **storage** — данные клиента, нужные **до** построения страницы или после перезагрузки.
-
-## Шаблоны
+Поэтому в `storage` идёт всё, что нужно до построения страницы или после перезагрузки (JWT, tenant id, флаги онбординга), а в `Context` — редактируемый UI, который синхронизируется через `ref`.
 
 ```typescript
-// Guard до Page
+// guard до Page: решение принимается по storage
 app.router.addPage("/admin", async (client) => {
   const jwt = client.storage.get("jwt");
   const session = await authService.findSessionByJwt(jwt);
   return session?.role === "admin" ? new AdminPage() : undefined;
 });
 
-// Запись токена с BFF
+// запись токена с BFF
 client.storage.set("jwt", token);
 ```
 
 ```typescript
 import { createContext } from '@matreshka/bff/core';
 
-// Состояние экрана
+// состояние экрана
 class ProfilePage extends Page {
   context = createContext({
     data: async () => ({ name: "", editing: false }),
@@ -45,15 +35,6 @@ class ProfilePage extends Page {
 }
 ```
 
-## Антипаттерны
+Типичные промахи: JWT только в `Context`, когда роутер должен решать доступ до создания `Page` (контекста там ещё нет), и черновик формы в `storage`, когда он не нужен между визитами.
 
-```typescript
-// ❌ JWT только в Context, если router должен решать доступ до Page
-// ❌ Черновик формы в storage, если не нужна персистентность между визитами
-```
-
-## Чеклист
-
-- [ ] Персистентность на клиенте / pre-route → `storage`
-- [ ] Редактируемый UI и sync → `Context` + `ref`
-- [ ] Guard → **`route-guard-return-undefined`**
+О guard — `route-guard-return-undefined`.

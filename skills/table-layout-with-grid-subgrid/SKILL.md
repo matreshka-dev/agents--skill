@@ -1,27 +1,16 @@
 ---
 name: table-layout-with-grid-subgrid
 description: >-
-  Builds Matreshka BFF table-like layouts with an outer grid and nested
-  subgrid rows instead of Stack or flex columns. Use when creating or reviewing
-  tables, data grids, aligned rows and columns, or clickable table rows.
+  Табличная вёрстка в Matreshka BFF через внешний grid и вложенные
+  grid-строки с GridTemplateColumns.Subgrid вместо stack/flex. Применять при
+  создании и ревью таблиц, выровненных строк и столбцов, кликабельных строк.
 ---
 
-# Таблицы через Grid и Subgrid (Matreshka BFF)
+# Таблицы через Grid и Subgrid
 
-## Правило
+Flex описывает только одну ось и не создаёт общих дорожек, поэтому колонки таблицы из `row`/`column` не выровняются между строками. Для таблиц нужен внешний `grid` с единым описанием колонок и вложенный `grid` на каждую логическую строку, колонки которого наследуются через `GridTemplateColumns.Subgrid`. Тогда заголовок и все строки делят одни и те же дорожки.
 
-Для табличной вёрстки не собирай строки и столбцы через `stack`, `row`, `column` или другой flex-layout.
-
-Используй:
-
-1. внешний `grid` с единым описанием колонок;
-2. вложенный `grid` для каждой логической строки;
-3. `gridItem`, чтобы дочерний `grid` занял все колонки;
-4. `GridTemplateColumns.Subgrid`, чтобы ячейки строки наследовали колонки таблицы.
-
-Так заголовок и все строки используют одни и те же дорожки. Не добавляй `stack` между родительским и дочерним `grid`. Для кликабельной строки задавай `link` непосредственно дочернему `grid`.
-
-## Шаблон
+Строка растягивается на все колонки через `gridItem: { columnStart: 1, columnEnd: -1 }` — это работает при любом числе колонок. Кликабельную строку делай ссылкой на самом дочернем `grid` (`link`), а не на ячейках.
 
 ```typescript
 grid(
@@ -36,13 +25,8 @@ grid(
     grid(
       {
         columns: GridTemplateColumns.Subgrid,
-        gridItem: {
-          columnStart: 1,
-          columnEnd: -1,
-        },
-        link: {
-          value: "/users/42",
-        },
+        gridItem: { columnStart: 1, columnEnd: -1 },
+        link: { value: "/users/42" },
       },
       [text("42"), text("Alice"), text("Active")],
     ),
@@ -50,11 +34,7 @@ grid(
 );
 ```
 
-Используй `columnStart: 1` и `columnEnd: -1`, чтобы строка занимала все колонки внешнего grid независимо от их количества.
-
-## Несколько строк
-
-Для динамических данных возвращай дочерний `grid` непосредственно из `forEach.generator`. Строй `link.value` из `ContextRef` через `toString()`. Не добавляй контейнер вокруг grid строки и не создавай для неё независимое описание колонок: иначе `subgrid` не унаследует дорожки внешней таблицы.
+Для динамических данных возвращай grid строки прямо из `forEach.generator`, а `link.value` собирай из `ContextRef` через `toString()`. Между внешним и строковым grid не должно быть прослоек (в том числе `stack`), и у строки не должно быть своего описания колонок: иначе `subgrid` не получит дорожки таблицы.
 
 ```typescript
 grid(
@@ -73,13 +53,8 @@ grid(
         grid(
           {
             columns: GridTemplateColumns.Subgrid,
-            gridItem: {
-              columnStart: 1,
-              columnEnd: -1,
-            },
-            link: {
-              value: `./${userRef.ref("id").toString()}`,
-            },
+            gridItem: { columnStart: 1, columnEnd: -1 },
+            link: { value: `./${userRef.ref("id").toString()}` },
           },
           [
             text(userRef.ref("id")),
@@ -93,10 +68,9 @@ grid(
 );
 ```
 
-## Не делать
+Так делать не стоит — колонки получаются независимыми:
 
 ```typescript
-// ❌ Flex описывает только одну ось и не создаёт общие дорожки таблицы
 row([
   column([text("42"), text("43")]),
   column([text("Alice"), text("Bob")]),
@@ -104,15 +78,4 @@ row([
 ]);
 ```
 
-`stack` допустим внутри отдельной ячейки, но не как прослойка между родительским grid и grid строки.
-
-## Чеклист агента
-
-- [ ] Табличная структура построена внешним `grid`, а не flex-контейнерами
-- [ ] Колонки описаны один раз на внешнем `grid`
-- [ ] Каждая логическая строка является вложенным `grid`
-- [ ] Вложенный grid строки использует `GridTemplateColumns.Subgrid`
-- [ ] `gridItem` дочернего grid использует `columnStart: 1` и `columnEnd: -1`
-- [ ] `forEach.generator` возвращает grid строки без контейнера-прослойки
-- [ ] `link` задан дочернему grid строки, а не продублирован на ячейках
-- [ ] `stack` не используется для раскладки табличных колонок
+`stack` внутри отдельной ячейки допустим.

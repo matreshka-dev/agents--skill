@@ -1,28 +1,14 @@
 ---
 name: rules-not-conditions-for-loading-ui
 description: >-
-  Uses Matreshka BFF component rules and overrides for loading button labels
-  instead of hiding the control with conditions. Use when changing submit button
-  text during async work—not for the full form submit pattern.
+  Меняй текст и вид кнопки во время загрузки в Matreshka BFF через rules и overrides,
+  а не двумя кнопками с взаимоисключающими conditions. Применяй для визуального
+  состояния loading; сам submit-сценарий описан в prevent-duplicate-form-submit.
 ---
 
-# Loading UI через `rules`, не через `conditions` (Matreshka BFF)
+# Loading-состояние через `rules`
 
-## Правило
-
-| Механизм | Эффект |
-| --- | --- |
-| **`conditions`** у компонента | Показать узел или **убрать** из дерева |
-| **`rules`** | Узел **остаётся**; при выполнении условий — **`overrides`** props |
-
-Для кнопки submit/async:
-
-- не делай **две кнопки** («Отправить» / «Загрузка») через взаимоисключающие `conditions`;
-- меняй текст или вид через **`rules`** + `overrides.content` (и другие props при необходимости).
-
-Мгновенный флаг loading, `form`, `ServerAction` и общий handler — **`prevent-duplicate-form-submit`**. Мгновенная запись флага на клиенте — **`instant-ui-set-context-value`**.
-
-## Шаблон (только визуал)
+`conditions` у компонента показывают узел или убирают его из дерева. `rules` оставляют узел на месте и при выполнении условий подменяют его props через `overrides`. Для кнопки, которая во время async-работы должна выглядеть иначе, нужен второй вариант: одна кнопка, а текст и вид меняются через `overrides.content` (и другие props).
 
 ```typescript
 const loadingRef = this.context.ref("loading");
@@ -32,9 +18,7 @@ button(
     rules: [
       {
         conditions: [when.equals(loadingRef, true)],
-        overrides: {
-          content: [text("Загрузка")],
-        },
+        overrides: { content: [text("Загрузка")] },
       },
     ],
   },
@@ -42,24 +26,14 @@ button(
 );
 ```
 
-`onClick` / `onSubmit` и установка `loading` — в **`prevent-duplicate-form-submit`**, не копируй полный submit-сценарий здесь.
-
-## Антипаттерн
+Две кнопки («Отправить» и «Загрузка») с взаимоисключающими `conditions` ломают единый submit-сценарий: на одной висит handler, на другой нет, и узлы в дереве подменяются.
 
 ```typescript
-// ❌ Две кнопки — ломает единый submit/form flow
-button(
-  { conditions: [when.equals(loadingRef, false)], onClick: submit },
-  [text("Отправить")],
-);
-button(
-  { conditions: [when.equals(loadingRef, true)] },
-  [text("Загрузка")],
-);
+// плохо
+button({ conditions: [when.equals(loadingRef, false)], onClick: submit }, [
+  text("Отправить"),
+]);
+button({ conditions: [when.equals(loadingRef, true)] }, [text("Загрузка")]);
 ```
 
-## Чеклист
-
-- [ ] Одна кнопка видима во время loading
-- [ ] Текст/вид — через `rules`
-- [ ] Полный async submit — **`prevent-duplicate-form-submit`**
+Здесь только визуал. Как ставить флаг `loading`, защищать `ServerAction` и собирать `form` — в `prevent-duplicate-form-submit`, мгновенная запись флага на клиенте — в `instant-ui-set-context-value`.

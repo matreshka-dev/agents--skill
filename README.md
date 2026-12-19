@@ -42,10 +42,10 @@ npx skills add . --agent cursor
 | `prefer-context-ref-in-ui`                          | `ContextRef` в props UI вместо `get()` в аргументах                                     |
 | `strict-context-ref`                                | `ContextRef<C, P>` на странице, без `any`                                               |
 | `preserve-context-generics`                         | Generic-параметры функции вместо `Context` / `ContextRef` / `any`                       |
-| `prefer-context-value-ref`                          | `ContextValueRef` / `ContextArrayRef`, а не целый `Context` или фейковый `ContextRef`   |
+| `prefer-context-value-ref`                          | `ContextRefOfValue` / `ContextArrayValueRef`, а не целый `Context` или фейковый `ContextRef`   |
 | `writable-context-ref-for-inputs-and-local-actions` | Writable ref-контракты для инпутов и `local`-действий (`set/toggle/inc/dec`)            |
 | `context-local-sync-false`                          | `{ sync: false }` для client-only UI / loading; ключ вне schema                         |
-| `context-value-ref-in-api`                          | `ContextValueRef` / `ContextArrayRef` в сигнатурах хелперов                             |
+| `context-value-ref-in-api`                          | `ContextRefOfValue` / `ContextArrayValueRef` в сигнатурах хелперов                             |
 | `storage-vs-context`                                | Клиентский `storage` vs состояние сценария в `Context`                                  |
 | `context-subscribe-take-until-destroy`              | `watch()` с `takeUntil(destroy$)` на entry                                              |
 | `context-zod-draft-not-live-strict`                 | Zod: draft vs strict на живом вводе                                                     |
